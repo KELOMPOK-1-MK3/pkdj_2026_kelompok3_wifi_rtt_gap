@@ -1,0 +1,34 @@
+PING 8.8.8.8 (8.8.8.8): 56 data bytes
+64 bytes from 8.8.8.8: icmp_seq=0 ttl=115 time=25.598 ms
+64 bytes from 8.8.8.8: icmp_seq=1 ttl=115 time=25.393 ms
+64 bytes from 8.8.8.8: icmp_seq=2 ttl=115 time=25.446 ms
+64 bytes from 8.8.8.8: icmp_seq=3 ttl=115 time=24.606 ms
+64 bytes from 8.8.8.8: icmp_seq=4 ttl=115 time=25.287 ms
+64 bytes from 8.8.8.8: icmp_seq=5 ttl=115 time=27.126 ms
+64 bytes from 8.8.8.8: icmp_seq=6 ttl=115 time=25.448 ms
+64 bytes from 8.8.8.8: icmp_seq=7 ttl=115 time=25.673 ms
+64 bytes from 8.8.8.8: icmp_seq=8 ttl=115 time=25.598 ms
+64 bytes from 8.8.8.8: icmp_seq=9 ttl=115 time=25.561 ms
+64 bytes from 8.8.8.8: icmp_seq=10 ttl=115 time=25.414 ms
+64 bytes from 8.8.8.8: icmp_seq=11 ttl=115 time=25.549 ms
+64 bytes from 8.8.8.8: icmp_seq=12 ttl=115 time=25.441 ms
+64 bytes from 8.8.8.8: icmp_seq=13 ttl=115 time=25.386 ms
+64 bytes from 8.8.8.8: icmp_seq=14 ttl=115 time=25.460 ms
+64 bytes from 8.8.8.8: icmp_seq=15 ttl=115 time=25.324 ms
+64 bytes from 8.8.8.8: icmp_seq=16 ttl=115 time=25.583 ms
+64 bytes from 8.8.8.8: icmp_seq=17 ttl=115 time=28.088 ms
+64 bytes from 8.8.8.8: icmp_seq=18 ttl=115 time=25.043 ms
+64 bytes from 8.8.8.8: icmp_seq=19 ttl=115 time=25.895 ms
+64 bytes from 8.8.8.8: icmp_seq=20 ttl=115 time=25.347 ms
+64 bytes from 8.8.8.8: icmp_seq=21 ttl=115 time=25.873 ms
+64 bytes from 8.8.8.8: icmp_seq=22 ttl=115 time=25.725 ms
+64 bytes from 8.8.8.8: icmp_seq=23 ttl=115 time=25.807 ms
+64 bytes from 8.8.8.8: icmp_seq=24 ttl=115 time=25.487 ms
+64 bytes from 8.8.8.8: icmp_seq=25 ttl=115 time=25.776 ms
+64 bytes from 8.8.8.8: icmp_seq=26 ttl=115 time=25.247 ms
+64 bytes from 8.8.8.8: icmp_seq=27 ttl=115 time=25.114 ms
+64 bytes from 8.8.8.8: icmp_seq=28 ttl=115 time=25.497 ms
+
+--- 8.8.8.8 ping statistics ---
+29 packets transmitted, 29 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 24.606/25.614/28.088/0.613 ms

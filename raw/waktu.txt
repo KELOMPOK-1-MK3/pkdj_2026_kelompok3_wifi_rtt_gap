@@ -1,0 +1,24 @@
+mulai 2027-01-01 04:22:50
+    gateway: 192.168.18.1
+  interface: en0
+
+Hardware Port: Ethernet Adapter (en3)
+Device: en3
+Ethernet Address: 9e:ab:7b:b3:c8:39
+
+Hardware Port: Ethernet Adapter (en4)
+Device: en4
+Ethernet Address: 9e:ab:7b:b3:c8:3a
+
+Hardware Port: Thunderbolt Bridge
+Device: bridge0
+Ethernet Address: 02:00:00:00:00:00
+
+Hardware Port: Wi-Fi
+Device: en0
+Ethernet Address: a0:9a:8e:57:2f:be
+
+Hardware Port: Thunderbolt 1
+Device: en1
+Ethernet Address: 36:ef:76:46:ec:00
+selesai 2027-01-01 04:24:15

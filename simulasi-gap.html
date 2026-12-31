@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Gap — Model M/M/1 vs RTT Nyata (PKDJ)</title>
+<style>
+  :root{--bg:#0f1216;--card:#171c23;--line:#2a323d;--tx:#e6edf3;--mut:#8b98a8;--acc:#4ea1ff;--warn:#ff8a5c;--ok:#59d499}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 -apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:20px 24px 8px}
+  h1{margin:0 0 4px;font-size:20px}
+  .sub{color:var(--mut);font-size:13px}
+  main{display:grid;grid-template-columns:300px 1fr;gap:16px;padding:16px 24px 32px;align-items:start}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600}
+  label{display:block;margin:10px 0 2px;font-size:12px;color:var(--mut)}
+  label b{color:var(--tx);float:right;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--acc);margin:0}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  button{background:#222b36;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  .big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .kpi{background:#11161d;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .kpi span{display:block;font-size:11px;color:var(--mut)}
+  .kpi strong{font-size:22px;font-variant-numeric:tabular-nums}
+  .kpi.model strong{color:var(--acc)}
+  .kpi.real strong{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+  th{color:var(--mut);font-weight:500}
+  td:first-child,th:first-child{text-align:left}
+  canvas{width:100%;height:320px;display:block}
+  .msg{margin-top:10px;font-size:13px;color:var(--tx)}
+  .msg em{color:var(--warn);font-style:normal}
+  .msg small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Model M/M/1 vs RTT nyata — di mana gap-nya?</h1>
+  <div class="sub" id="sub">Simulasi contoh. Angka sintetis, bukan data kampus. Model mengabaikan propagasi &amp; WiFi.</div>
+</header>
+<main>
+  <div class="card">
+    <h2>Kontrol</h2>
+    <label>Bandwidth <b id="v-bw">100 Mbps</b></label>
+    <input id="bw" type="range" min="10" max="1000" step="10" value="100">
+    <label>Ukuran paket <b id="v-pkt">1500 B</b></label>
+    <input id="pkt" type="range" min="64" max="1500" step="4" value="1500">
+    <label>Jumlah hop <b id="v-hops">8</b></label>
+    <input id="hops" type="range" min="1" max="12" step="1" value="8">
+    <label>Utilisasi ρ <b id="v-rho">0,15</b></label>
+    <input id="rho" type="range" min="0.05" max="0.95" step="0.01" value="0.15">
+    <label>Delay propagasi per hop <b id="v-prop">2,5 ms</b></label>
+    <input id="prop" type="range" min="0" max="10" step="0.1" value="2.5">
+    <label>Gangguan WiFi (jitter) <b id="v-jit">3 ms</b></label>
+    <input id="jit" type="range" min="0" max="30" step="0.5" value="3">
+    <div class="btns">
+      <button data-p="idle">A · Idle</button>
+      <button data-p="jarak">B · Jarak</button>
+      <button data-p="beban">C · Beban</button>
+      <button data-p="reset">Reset</button>
+    </div>
+    <h2 style="margin-top:18px">Sumber RTT</h2>
+    <div class="btns">
+      <button data-src="syn">Sintetis</button>
+      <button data-src="asli">Data asli · run 4 Des</button>
+    </div>
+    <div id="pilih-asli" style="display:none;margin-top:8px" class="btns">
+      <button data-real="A">A-Idle</button>
+      <button data-real="B">B-Jarak</button>
+      <button data-real="C">C-Beban</button>
+    </div>
+    <div id="note-asli" style="display:none;margin-top:8px;font-size:11px;color:var(--warn)">
+      Angka asli = 6 probe, WiFi rumah, 2 kondisi di ruangan sama. Jangan dipakai final.
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <h2>Hasil</h2>
+      <div class="big">
+        <div class="kpi model"><span>Prediksi model (M/M/1, total)</span><strong id="k-model">–</strong></div>
+        <div class="kpi real"><span id="k-real-lab">RTT nyata (sampel simulasi)</span><strong id="k-real">–</strong></div>
+      </div>
+      <table>
+        <tr><th>Metrik</th><th>Nilai</th></tr>
+        <tr><td>Rasio nyata : model</td><td id="k-ratio">–</td></tr>
+        <tr><td>Porsi RTT dijelaskan model</td><td id="k-expl">–</td></tr>
+        <tr><td>Sampel min / avg / max (ms)</td><td id="k-minmax">–</td></tr>
+        <tr><td>Jitter (ms)</td><td id="k-jit">–</td></tr>
+        <tr><td>ρ yang dibutuhkan model agar setara</td><td id="k-rhoeq">–</td></tr>
+      </table>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div class="card">
+      <h2>Delay vs utilisasi</h2>
+      <canvas id="chart"></canvas>
+      <div class="msg" style="color:var(--mut);font-size:12px">
+        Garis biru = prediksi model. Garis oranye = RTT nyata (model + propagasi + WiFi).
+        Keduanya baru bertemu di ρ tinggi — di situlah antrian mendominasi dan model "kelihatan benar".
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (x, d=2) => x.toLocaleString('id-ID', {minimumFractionDigits:d, maximumFractionDigits:d});
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+
+const S = {bw:100, pkt:1500, hops:8, rho:0.15, prop:2.5, jit:3};
+const NSAMP = 400;
+
+function mu(){ return S.bw*1e6/(S.pkt*8); }                       // pkt/s
+function modelMs(rho=S.rho){ return S.hops/(mu()*(1-rho))*1000; } // ms, total
+function wifiMean(){ return S.jit*Math.sqrt(2/Math.PI); }         // half-normal mean
+
+// sampel RTT: sojourn M/M/1 per hop (exponential) + propagasi + jitter WiFi
+function samples(){
+  const r = mulberry32(20261224), m = modelMs(), out = [];
+  for (let i=0;i<NSAMP;i++){
+    let q = 0;
+    for (let h=0; h<S.hops; h++) q += -Math.log(1-r())*m/S.hops;   // jumlah exp = gamma
+    out.push(q + S.hops*S.prop + S.jit*Math.abs(gauss(r)));
+  }
+  return out;
+}
+
+function rhoEquivalent(avg){
+  // cari rho agar modelMs(rho) == RTT nyata
+  return 1 - (S.hops*1000/mu())/avg;
+}
+
+// Data asli run 2026-12-04 (WiFi rumah, 6 probe, bukan data final)
+const REAL = {
+  A:{label:'A-Idle',  min:58.61, avg:69.48,  jit:26.51, hops:8},
+  B:{label:'B-Jarak', min:60.67, avg:79.89,  jit:83.44, hops:8},
+  C:{label:'C-Beban', min:58.22, avg:109.86, jit:209.81,hops:7},
+};
+let REAL_KEY = null;
+
+function calc(){
+  const mod = modelMs();
+  if (REAL_KEY){
+    const r = REAL[REAL_KEY];
+    const modR = S.hops / (mu()*(1-0.15)) * 1000;   // model di ρ=0,15, hop nyata
+    return {mod:modR, avg:r.avg, mn:r.min, mx:r.min+r.jit, jit:r.jit,
+            ratio:r.avg/modR, expl:modR/r.avg*100, rhoEq:rhoEquivalent(r.avg), real:true};
+  }
+  const smp = samples();
+  const avg = smp.reduce((a,b)=>a+b,0)/smp.length;
+  const mn = Math.min(...smp), mx = Math.max(...smp);
+  let jit = 0; for (let i=1;i<smp.length;i++) jit += Math.abs(smp[i]-smp[i-1]);
+  jit /= smp.length-1;
+  return {mod, avg, mn, mx, jit, ratio: avg/mod, expl: mod/avg*100, rhoEq: rhoEquivalent(avg), real:false};
+}
+
+function render(){
+  const d = calc();
+  $('k-model').textContent = fmt(d.mod,2)+' ms';
+  $('k-real').textContent  = fmt(d.avg,2)+' ms';
+  $('k-ratio').textContent = fmt(d.ratio,1)+' ×';
+  $('k-expl').textContent  = fmt(d.expl,1)+' %';
+  $('k-minmax').textContent = `${fmt(d.mn,1)} / ${fmt(d.avg,1)} / ${fmt(d.mx,1)}`;
+  $('k-jit').textContent = fmt(d.jit,1);
+  $('k-rhoeq').textContent = fmt(Math.max(0,d.rhoEq),3);
+  $('k-real-lab').textContent = d.real ? `RTT nyata · ${REAL[REAL_KEY].label} (run 4 Des)` : 'RTT nyata (sampel simulasi)';
+  $('sub').innerHTML = d.real
+    ? 'Mode <b>data asli run 2026-12-04</b> — 6 probe, WiFi rumah, bukan data kampus. Model tetap hidup di slider.'
+    : 'Simulasi contoh. Angka sintetis, bukan data kampus. Model mengabaikan propagasi &amp; WiFi.';
+  $('msg').innerHTML = d.real
+    ? `Data asli <b>${REAL[REAL_KEY].label}</b> — 6 probe, WiFi rumah, <em>bukan data final</em>.
+       Model (ρ=0,15, ${S.hops} hop) menjelaskan <b>${fmt(d.expl,1)}%</b>;
+       sisa ${fmt(d.avg-d.mod,1)} ms di luar antrian.
+       <small>Jitter = max−min dari ping, bukan rata-rata |Δ|.</small>`
+    : `Model menjelaskan <b>${fmt(d.expl,1)}%</b> RTT. Sisa <em>${fmt(d.avg-d.mod,1)} ms</em>
+       bukan antrian: propagasi ${fmt(S.hops*S.prop,1)} ms + WiFi ${fmt(wifiMean(),1)} ms.
+       <small>Model M/M/1 mengandaikan semua hop homogen, paket 1500 B, tanpa propagasi.</small>`;
+  draw(d);
+}
+
+function draw(d){
+  const c = $('chart'), ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio||1, W = c.clientWidth, H = c.clientHeight;
+  c.width = W*dpr; c.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  const pad = {l:52, r:14, t:12, b:34};
+  const xMax = 0.98, yMax = Math.max(100, Math.ceil(d.avg*1.2/20)*20);
+  const X = rho => pad.l + (rho/xMax)*(W-pad.l-pad.r);
+  const Y = ms  => H-pad.b - Math.min(ms,yMax)/yMax*(H-pad.t-pad.b);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.font = '11px -apple-system,sans-serif'; ctx.fillStyle = '#8b98a8'; ctx.strokeStyle = '#2a323d'; ctx.lineWidth = 1;
+
+  // grid + ticks y
+  for (let ms=0; ms<=yMax; ms+=yMax/6){
+    const y = Y(ms);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+    ctx.textAlign='right'; ctx.fillText(Math.round(ms)+' ms', pad.l-6, y+4);
+  }
+  // ticks x
+  ctx.textAlign='center';
+  [0.1,0.3,0.5,0.7,0.9,0.96].forEach(r=>{
+    const x = X(r);
+    ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,H-pad.b); ctx.stroke();
+    ctx.fillText(fmt(r,2).replace('0,','0,'), x, H-pad.b+16);
+  });
+  ctx.fillText('utilisasi ρ', W/2, H-4);
+
+  // kurva model
+  ctx.strokeStyle = '#4ea1ff'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let r=0.02; r<=xMax; r+=0.002){
+    const x=X(r), y=Y(modelMs(r));
+    r===0.02 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // kurva nyata (mode sintetis) / garis datar (mode data asli)
+  ctx.strokeStyle = '#ff8a5c'; ctx.beginPath();
+  if (d.real){
+    ctx.moveTo(X(0.02), Y(d.avg)); ctx.lineTo(X(xMax), Y(d.avg));
+  } else {
+    for (let r=0.02; r<=xMax; r+=0.002){
+      const x=X(r), y=Y(modelMs(r)+S.hops*S.prop+wifiMean());
+      r===0.02 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+  }
+  ctx.stroke();
+
+  // titik sekarang
+  ctx.fillStyle='#4ea1ff'; ctx.beginPath(); ctx.arc(X(S.rho), Y(d.mod), 4, 0, 7); ctx.fill();
+  ctx.fillStyle='#ff8a5c'; ctx.beginPath(); ctx.arc(X(S.rho), Y(d.avg), 4, 0, 7); ctx.fill();
+
+  // kursor rho
+  ctx.strokeStyle='#8b98a8'; ctx.setLineDash([3,3]); ctx.beginPath();
+  ctx.moveTo(X(S.rho), pad.t); ctx.lineTo(X(S.rho), H-pad.b); ctx.stroke(); ctx.setLineDash([]);
+
+  // gap vertical
+  ctx.strokeStyle='#ff8a5c'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(X(S.rho)+6, Y(d.mod)); ctx.lineTo(X(S.rho)+6, Y(d.avg)); ctx.stroke();
+  ctx.fillStyle='#ff8a5c'; ctx.textAlign='left';
+  ctx.fillText('gap '+fmt(d.ratio,1)+'×', X(S.rho)+10, (Y(d.mod)+Y(d.avg))/2);
+
+  // legend
+  ctx.textAlign='left';
+  ctx.fillStyle='#4ea1ff'; ctx.fillRect(pad.l+4, pad.t+4, 18, 3); ctx.fillText('prediksi model', pad.l+28, pad.t+9);
+  ctx.fillStyle='#ff8a5c'; ctx.fillRect(pad.l+130, pad.t+4, 18, 3); ctx.fillText('RTT nyata', pad.l+154, pad.t+9);
+}
+
+const inputs = [['bw','bw','v-bw',v=>fmt(v,0)+' Mbps'],
+                ['pkt','pkt','v-pkt',v=>fmt(v,0)+' B'],
+                ['hops','hops','v-hops',v=>v],
+                ['rho','rho','v-rho',v=>fmt(v,2)],
+                ['prop','prop','v-prop',v=>fmt(v,1)+' ms'],
+                ['jit','jit','v-jit',v=>fmt(v,1)+' ms']];
+
+function bind(){
+  inputs.forEach(([id,key,lab,f])=>{
+    const el = $(id);
+    const upd = ()=>{ S[key]=parseFloat(el.value); $(lab).textContent=f(S[key]); render(); };
+    el.addEventListener('input', upd);
+    upd();
+  });
+}
+
+const presets = {
+  idle:  {bw:100,pkt:1500,hops:8,rho:0.15,prop:2.5,jit:3},
+  jarak: {bw:100,pkt:1500,hops:8,rho:0.20,prop:6.0,jit:9},
+  beban: {bw:100,pkt:1500,hops:8,rho:0.80,prop:2.5,jit:20},
+  reset: {bw:100,pkt:1500,hops:8,rho:0.15,prop:2.5,jit:3}
+};
+document.querySelectorAll('button[data-p]').forEach(b=>b.addEventListener('click',()=>{
+  const p = presets[b.dataset.p]; Object.assign(S,p);
+  inputs.forEach(([id,key,lab,f])=>{ $(id).value = p[key]; $(lab).textContent = f(p[key]); });
+  render();
+}));
+
+document.querySelectorAll('button[data-src]').forEach(b=>b.addEventListener('click',()=>{
+  const asli = b.dataset.src === 'asli';
+  REAL_KEY = asli ? (REAL_KEY || 'A') : null;
+  $('pilih-asli').style.display = asli ? 'flex' : 'none';
+  $('note-asli').style.display = asli ? 'block' : 'none';
+  render();
+}));
+
+document.querySelectorAll('button[data-real]').forEach(b=>b.addEventListener('click',()=>{
+  REAL_KEY = b.dataset.real;
+  render();
+}));
+
+bind();
+window.addEventListener('resize', render);
+</script>
+</body>
+</html>
