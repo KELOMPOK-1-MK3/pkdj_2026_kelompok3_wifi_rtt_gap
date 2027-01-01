@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Antrean — PKDJ Kelompok 3</title>
+<style>
+  :root{
+    --paper:#F6F3EC; --ink:#101B2D; --mut:#6E6558; --rule:#CDC5B4;
+    --rust:#B23A13; --och:#C08A2E; --teal:#17625C; --plum:#5A3556;
+    --soft-rust:#F2DCD2; --soft-och:#F2E4C6; --soft-teal:#CFE1DE; --soft-plum:#E4D6E0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:Georgia,"Times New Roman",serif;
+       -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 30px 40px}
+  header.rule{display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:1px solid var(--rule);padding-bottom:10px;
+    font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--mut)}
+  h1{font-size:34px;line-height:1.1;font-weight:normal;margin:26px 0 6px}
+  .sub{font-family:Arial,Helvetica,sans-serif;font-size:13.5px;color:var(--mut);
+    line-height:1.55;max-width:780px;margin:0 0 22px}
+  .grid{display:grid;grid-template-columns:1fr 330px;gap:26px;align-items:start}
+  .panel{background:#fff;border:1px solid var(--rule)}
+  canvas{display:block;width:100%;height:290px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--rule);
+    font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut)}
+  .legend i{display:inline-block;width:18px;height:9px;margin-right:6px;vertical-align:-1px}
+  .legend span{display:inline-flex;align-items:center}
+  label{display:block;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:var(--mut);
+    margin:13px 0 3px}
+  label b{color:var(--ink)}
+  input[type=range]{width:100%;accent-color:var(--rust);height:20px}
+  .btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  button{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;padding:8px 13px;
+    border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+  button.primary{background:var(--ink);color:#fff}
+  button:hover{background:var(--soft-och)}
+  button.primary:hover{background:#23324a}
+  table.kpis{width:100%;border-collapse:collapse;margin-top:14px;
+    font-family:Arial,Helvetica,sans-serif;font-size:12.5px}
+  table.kpis td{padding:7px 2px;border-bottom:1px solid var(--rule)}
+  table.kpis td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:bold;font-size:14px}
+  .tag{display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:10px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:22px 0 8px}
+  .bar{height:9px;background:var(--soft-teal);position:relative;margin-top:10px}
+  .bar>div{height:100%;background:var(--teal);width:0%;transition:width .18s linear}
+  .rate{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:var(--mut);margin-top:8px}
+  .note{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut);
+    line-height:1.55;margin-top:12px}
+  .note strong{color:var(--ink)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  .card{background:#fff;border:1px solid var(--rule);border-top:4px solid var(--rust);padding:13px 16px}
+  .card.och{border-top-color:var(--och)}
+  .card.teal{border-top-color:var(--teal)}
+  .card.plum{border-top-color:var(--plum)}
+  .card .big{font-size:28px;line-height:1.1;margin:4px 0 6px;font-variant-numeric:tabular-nums}
+  .card .lbl{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut)}
+  .card .lbl b{color:var(--ink)}
+  footer{margin-top:28px;border-top:1px solid var(--rule);padding-top:10px;
+    font-family:Arial,Helvetica,sans-serif;font-size:11px;color:var(--mut);
+    display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="rule">
+    <span>Final Project · MKKL1031 · Kelompok 3</span>
+    <span>Simulasi antrean</span>
+  </header>
+
+  <h1>Delapan hop, satu antrean — dan gap yang tidak mau menutup</h1>
+  <p class="sub">Setiap paket berjalan dari PC ke server melewati delapan antrean M/M/1. Waktu layanan
+  di tiap hop acak (eksponensial) dengan laju &mu; = bandwidth / (paket &times; 8). Antrean di layar
+  adalah simulasi yang benar-benar dijalankan, bukan gambar diam: tekan <b>Jalankan</b>, lalu
+  geser &rho; untuk melihat antrean menumpuk.</p>
+
+  <div class="grid">
+    <div>
+      <div class="panel">
+        <canvas id="stage" width="1600" height="680"></canvas>
+        <div class="legend">
+          <span><i style="background:#B23A13"></i>paket (probe)</span>
+          <span><i style="background:#CFE1DE;border:1px solid #17625C"></i>slot antrean</span>
+          <span><i style="background:#17625C"></i>dilayani server</span>
+          <span><i style="background:#CDC5B4"></i>link kosong</span>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="lbl">Sojourn simulasi — rata-rata berjalan</div>
+          <div class="big" id="c-run">—</div>
+          <div class="lbl">dari <b id="c-done">0</b> paket selesai · terakhir: <b id="c-last">—</b></div>
+        </div>
+        <div class="card och">
+          <div class="lbl">Model M/M/1 pada &rho; yang dipilih</div>
+          <div class="big" id="c-model">—</div>
+          <div class="lbl">1/(&mu;&minus;&lambda;) &times; 8 hop, 1500 B, 100 Mbps</div>
+        </div>
+      </div>
+      <div class="two">
+        <div class="card teal">
+          <div class="lbl">Terukur 1 Jan 2027 — idle</div>
+          <div class="big">25,91 ms</div>
+          <div class="lbl">79 probe · 3 kondisi beban</div>
+        </div>
+        <div class="card plum">
+          <div class="lbl">&rho; yang dibutuhkan model agar setara</div>
+          <div class="big">0,963</div>
+          <div class="lbl">praktis link jenuh — dan itu tidak kami ukur</div>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="panel" style="padding:16px 16px 18px">
+        <div class="tag" style="margin-top:0">Kontrol</div>
+        <label>Utilisasi &rho; — <b id="v-rho">0,15</b></label>
+        <input type="range" id="rho" min="10" max="97" value="15" step="1">
+        <label>Bandwidth (Mbps) — <b id="v-bw">100</b></label>
+        <input type="range" id="bw" min="10" max="300" value="100" step="10">
+        <label>Ukuran paket (byte) — <b id="v-pkt">1500</b></label>
+        <input type="range" id="pkt" min="576" max="1500" value="1500" step="12">
+        <label>Jumlah hop — <b id="v-hops">8</b></label>
+        <input type="range" id="hops" min="1" max="12" value="8" step="1">
+        <label>Laju animasi — <b id="v-speed">1×</b></label>
+        <input type="range" id="speed" min="1" max="10" value="3" step="1">
+
+        <div class="btnrow">
+          <button class="primary" id="btn-run">Jalankan</button>
+          <button id="btn-reset">Reset</button>
+        </div>
+        <div class="btnrow">
+          <button data-rho="15" class="preset">ρ = 0,15</button>
+          <button data-rho="80" class="preset">ρ = 0,80</button>
+          <button data-rho="96" class="preset">ρ = 0,963</button>
+        </div>
+
+        <table class="kpis">
+          <tr><td>Model (8 hop)</td><td id="k-model">—</td></tr>
+          <tr><td>Terukur idle</td><td>25,91 ms</td></tr>
+          <tr><td>Rasio terukur : model</td><td id="k-ratio">—</td></tr>
+          <tr><td>Porsi dijelaskan model</td><td id="k-expl">—</td></tr>
+          <tr><td>Paket di dalam sistem</td><td id="k-q">—</td></tr>
+        </table>
+
+        <div class="bar"><div id="qbar"></div></div>
+        <div class="rate" id="rate">tekan Jalankan</div>
+        <p class="note">Pada &rho; = 0,15 paket lewat hampir tanpa menunggu. Geser ke 0,9:
+        antrean menumpuk dan jeda meledak seperti rumus. Samakan dengan 25,9 ms butuh
+        <strong>&rho; = 0,963</strong> — link jenuh, padahal loss kami 0%.</p>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <span>Universitas Bina Bangsa Getsempena · 2027</span>
+    <span>M/M/1 · 1500 B · 100 Mbps · data 1 Jan 2027</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var cv = document.getElementById("stage"), ctx = cv.getContext("2d");
+  var INK="#101B2D", MUT="#6E6558", GRAY="#CDC5B4", RUST="#B23A13",
+      TEAL="#17625C", SOFT_TEAL="#CFE1DE", PAPER="#FFFFFF", TRACK="#EFE9DC";
+
+  var S = { rho:0.15, bw:100, pkt:1500, hops:8, speed:3, running:false };
+  var MEASURED = 25.907;
+
+  function mu(){ return (S.bw*1e6)/(S.pkt*8); }              // paket/detik
+  function hopMs(rho){ return 1000/(mu()*(1-rho)); }         // ms per hop
+  function totalMs(rho){ return S.hops*hopMs(rho); }
+
+  // ---------- deterministic RNG ----------
+  function mulberry(a){ return function(){ a|=0; a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296; }; }
+  var rnd = mulberry(20270101);
+  function expRand(rate){ return -Math.log(1-rnd())/rate; }
+
+  // ---------- simulation state ----------
+  // Waktu simulasi diukur dalam "tick"; 1 tick = 1/μ detik (waktu layanan rata-rata satu paket).
+  // μ paket/detik -> tick/detik = μ. Karena itu 1 tick = 1000/μ ms.
+  var hops = [], arrivals = 0, nextArrival = 0, clock = 0;
+  var done = 0, sumSojourn = 0, lastSojourn = null;
+  var spawnAcc = 0;
+
+  function newHop(){ return { queue:[], busy:null, remaining:0, served:0 }; }
+
+  function reset(){
+    hops = [];
+    for (var i=0;i<S.hops;i++) hops.push(newHop());
+    arrivals = 0; nextArrival = 0; clock = 0; done = 0; sumSojourn = 0;
+    lastSojourn = null; rnd = mulberry(20270101);
+    nextArrival = expRand(S.rho>0 ? S.rho : 0.01);
+  }
+
+  var packets = [];   // packet objects
+  var flights = [];   // cosmetic dots travelling between hops (no effect on queue)
+  var PID = 0;
+  function Packet(){
+    this.id = PID++;
+    this.hop = 0;         // hop sedang dilayani/diantre (0..hops-1)
+    this.state = "queue"; // queue | serve | done
+    this.enterClock = clock; // waktu masuk sistem (untuk sojourn)
+    this.hopEnter = clock;   // waktu masuk hop sekarang
+    this.remaining = 0;      // sisa waktu layanan (tick)
+    this.anim = 0;           // 0..1 posisi di link menuju hop berikutnya
+    this.doneClock = null;
+  }
+
+  function spawn(){
+    packets.push(new Packet());
+    arrivals++;
+  }
+
+  // Satu langkah waktu dt (tick): arrivals Poisson, lalu layanan tiap hop.
+  function step(dt){
+    // kedatangan: proses Poisson dengan laju rho paket per tick
+    var guard = 0;
+    while (nextArrival <= clock+dt && guard++ < 40) {
+      var p = new Packet();
+      p.hopEnter = nextArrival;
+      p.enterClock = nextArrival;
+      packets.push(p);
+      arrivals++;
+      nextArrival += expRand(S.rho > 0.005 ? S.rho : 0.005);
+    }
+    clock += dt;
+
+    // tiap hop: server melayani satu paket; kalau selesai, paket pindah ke hop berikutnya
+    for (var i=0;i<hops.length;i++){
+      var h = hops[i];
+      if (h.busy === null) {
+        // cari paket pertama di antrean yang sudah tiba di hop ini
+        for (var k=0;k<h.queue.length;k++){
+          var q = h.queue[k];
+          if (q.hop === i && q.state === "queue" && q.hopEnter <= clock) {
+            h.queue.splice(k,1);
+            h.busy = q; q.state = "serve";
+            q.remaining = expRand(1);   // layanan eksponensial, rata-rata 1 tick
+            break;
+          }
+        }
+      }
+      if (h.busy !== null) {
+        h.busy.remaining -= dt;
+        if (h.busy.remaining <= 0) {
+          var doneP = h.busy; h.busy = null; h.served++;
+          if (doneP.hop >= hops.length - 1) {
+            doneP.state = "done";
+            doneP.doneClock = clock;
+            var soj = clock - doneP.enterClock;
+            done++; sumSojourn += soj; lastSojourn = soj;
+          } else {
+            // fisis: langsung tiba di hop berikutnya (tidak ada jeda travel)
+            doneP.hop = i+1;
+            doneP.hopEnter = clock;
+            doneP.state = "queue";
+            hops[doneP.hop].queue.push(doneP);
+            // kosmetik: titik yang tampak berjalan dari hop i ke i+1
+            flights.push({ from: i, to: i+1, left: 0.22, max: 0.22, colour: doneP.probe ? RUST : TEAL });
+          }
+        }
+      }
+      // kosmetik: gerakkan titik "flight" antar hop (tidak memengaruhi simulasi)
+    }
+    for (var t2=0;t2<flights.length;t2++){
+      flights[t2].left -= dt;
+    }
+    flights = flights.filter(function(fl){ return fl.left > 0; });
+    // masukkan paket baru (hop 0) ke antrean hop 0
+    for (var j=0;j<packets.length;j++){
+      var pk = packets[j];
+      if (pk.hop === 0 && pk.state === "queue" && !pk.queued && pk.hopEnter <= clock) {
+        pk.queued = true;
+        hops[0].queue.push(pk);
+      }
+    }
+    // bersihkan yang selesai dari daftar gambar
+    if (packets.length > 3000) packets = packets.filter(function(p){return p.state!=="done";});
+  }
+
+  // ---------- drawing ----------
+  function draw(){
+    var W = cv.width, H = cv.height;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle = PAPER; ctx.fillRect(0,0,W,H);
+    var padX = 130, cy = H*0.62, boxW = 78, boxH = 62;
+    var n = hops.length;
+    var xs = [];
+    for (var i=0;i<n;i++) xs.push(n===1 ? W/2 : padX + (W-2*padX)*i/(n-1));
+
+    // link lines
+    ctx.strokeStyle = GRAY; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(40, cy); ctx.lineTo(W-40, cy); ctx.stroke();
+
+    // labels PC / server
+    ctx.fillStyle = MUT; ctx.font = "13px Arial"; ctx.textAlign = "left";
+    ctx.fillText("PC", 34, cy-26);
+    ctx.textAlign = "right"; ctx.fillText("server", W-34, cy-26);
+
+    // hop boxes
+    for (i=0;i<n;i++){
+      var x = xs[i], q = hops[i].queue.length;
+      // antrean: baris titik di atas box, maks 14 slot
+      for (var s=0;s<14;s++){
+        var qx = x - 52 + (s%7)*17, qy = cy - boxH/2 - 16 - Math.floor(s/7)*17;
+        ctx.beginPath(); ctx.arc(qx, qy, 6, 0, 6.2832);
+        ctx.fillStyle = s < q ? SOFT_TEAL : TRACK; ctx.fill();
+        if (s < q) { ctx.strokeStyle = TEAL; ctx.lineWidth = 1.2; ctx.stroke(); }
+      }
+      // box
+      ctx.fillStyle = "#F6F3EC"; ctx.strokeStyle = GRAY; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.rect(x-boxW/2, cy-boxH/2, boxW, boxH); ctx.fill(); ctx.stroke();
+      // server dot when busy
+      ctx.fillStyle = hops[i].busy ? TEAL : TRACK;
+      ctx.beginPath(); ctx.arc(x, cy, 15, 0, 6.2832); ctx.fill();
+      // labels
+      ctx.fillStyle = INK; ctx.font = "bold 13px Georgia"; ctx.textAlign = "center";
+      ctx.fillText("h"+(i+1), x, cy + boxH/2 + 22);
+      ctx.fillStyle = MUT; ctx.font = "11px Arial";
+      ctx.fillText("+" + hops[i].served, x, cy + boxH/2 + 40);
+      ctx.fillStyle = q > 13 ? RUST : MUT;
+      ctx.fillText(q + " antre", x, cy - boxH/2 - 54);
+    }
+
+    // packets: in service inside a hop, or travelling the link to the next hop
+    for (i=0;i<packets.length;i++){
+      var p = packets[i];
+      if (p.state === "done") continue;
+      if (p.state === "serve"){
+        var hx = xs[p.hop] + 26;
+        ctx.beginPath(); ctx.arc(hx, cy, 6, 0, 6.2832); ctx.fillStyle = RUST; ctx.fill();
+      }
+    }
+    // titik kosmetik yang sedang menyeberang link
+    for (i=0;i<flights.length;i++){
+      var fl = flights[i];
+      var xa = xs[fl.from] + boxW/2, xb = xs[fl.to] - boxW/2;
+      var px = xa + (xb-xa) * (1 - fl.left/fl.max);
+      ctx.beginPath(); ctx.arc(px, cy - 2, 5, 0, 6.2832);
+      ctx.fillStyle = fl.colour; ctx.fill();
+    }
+    // indikator antrean lebih dari 14
+    for (i=0;i<n;i++){
+      if (hops[i].queue.length > 14){
+        ctx.fillStyle = RUST; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+        ctx.fillText("+" + (hops[i].queue.length-14), xs[i] + 60, cy - boxH/2 - 44);
+      }
+    }
+  }
+
+  // ---------- UI ----------
+  function el(id){ return document.getElementById(id); }
+  function fmt(v,d){ return v.toFixed(d).replace(".",","); }
+
+  function sync(){
+    el("v-rho").textContent = fmt(S.rho,2);
+    el("v-bw").textContent = S.bw;
+    el("v-pkt").textContent = S.pkt;
+    el("v-hops").textContent = S.hops;
+    el("v-speed").textContent = S.speed + "×";
+    var m = totalMs(S.rho);
+    el("c-model").textContent = fmt(m,2)+" ms";
+    el("k-model").textContent = fmt(m,2)+" ms";
+    el("k-ratio").textContent = fmt(MEASURED/m,1)+"×";
+    el("k-expl").textContent = fmt(100*m/MEASURED,1)+"%";
+    el("qbar").style.width = Math.min(100, S.rho*100) + "%";
+  }
+
+  var lastT = 0;
+  function frame(ts){
+    if (!lastT) lastT = ts;
+    var dtReal = Math.min(0.05, (ts-lastT)/1000); lastT = ts;
+    if (S.running){
+      // laju waktu: 1 tick ≈ layanan satu paket. Animasi: ticks per detik = 6*speed
+      var ticks = dtReal * 6 * S.speed;
+      var left = ticks;
+      while (left > 0){
+        var d = Math.min(0.05, left);
+        step(d); left -= d;
+      }
+    }
+    draw();
+
+    // KPI
+    var msPerTick = 1000/mu();
+    el("c-done").textContent = done;
+    if (done > 0){
+      el("c-run").textContent = fmt((sumSojourn/done)*msPerTick, 2)+" ms";
+      el("c-last").textContent = fmt(lastSojourn*msPerTick, 2)+" ms";
+    }
+    var inSys = 0;
+    for (var i=0;i<hops.length;i++) inSys += hops[i].queue.length + (hops[i].busy?1:0);
+    el("k-q").textContent = inSys;
+    if (location.search.indexOf("debug=1") >= 0) document.title = "t="+clock.toFixed(1)+" done="+done+" inSys="+inSys;
+    requestAnimationFrame(frame);
+  }
+
+  function bind(id, key, scale, after){
+    el(id).addEventListener("input", function(e){
+      S[key] = (+e.target.value)/scale;
+      if (after) after();
+      sync();
+    });
+  }
+  bind("rho","rho",100);
+  bind("bw","bw",1);
+  bind("pkt","pkt",1);
+  bind("speed","speed",1);
+  el("hops").addEventListener("input", function(e){ S.hops = +e.target.value; reset(); sync(); });
+
+  el("btn-run").addEventListener("click", function(){ S.running = true; el("rate").textContent="berjalan…"; });
+  el("btn-reset").addEventListener("click", function(){ reset(); sync(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".preset"), function(b){
+    b.addEventListener("click", function(){
+      var v = +b.dataset.rho;
+      S.rho = v/100; el("rho").value = v; sync();
+    });
+  });
+
+  // ?rho=0.8 preset untuk demo langsung; ?auto=1 langsung jalan
+  if (location.search.indexOf("rho=") >= 0) {
+    var rv = parseFloat(location.search.split("rho=")[1].split("&")[0].replace(",", "."));
+    if (isFinite(rv)) { S.rho = Math.min(0.97, Math.max(0.10, rv)); el("rho").value = Math.round(S.rho*100); }
+  }
+  reset(); sync();
+  if (location.search.indexOf("auto=1") >= 0) { S.running = true; el("rate").textContent = "berjalan…"; }
+  // ?pre=<detik> menjalankan simulasi dulu sebelum gambar pertama (untuk screenshot/demo)
+  if (location.search.indexOf("pre=") >= 0) {
+    var preS = parseFloat(location.search.split("pre=")[1].split("&")[0]);
+    var target = preS * 6 * S.speed, acc = 0;
+    while (acc < target) { step(0.05); acc += 0.05; }
+  }
+  // ?probe=<rho> menjalankan simulasi cepat lalu melaporkan rata-rata sojourn (untuk uji)
+  if (location.search.indexOf("probe=") >= 0) {
+    var rq = parseFloat(location.search.split("probe=")[1].split("&")[0]);
+    S.rho = rq; reset();
+    var t0 = 0;
+    while (done < 6000 && t0 < 4000000) { step(0.02); t0 += 0.02; }
+    var meanMs = (sumSojourn/Math.max(1,done)) * (1000/mu());
+    document.title = "PROBE rho=" + rq + " done=" + done + " mean_ms=" + meanMs.toFixed(3)
+      + " theory_ms=" + totalMs(rq).toFixed(3);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
