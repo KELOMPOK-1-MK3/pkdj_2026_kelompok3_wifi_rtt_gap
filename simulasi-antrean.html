@@ -120,14 +120,14 @@
       <div class="panel" style="padding:16px 16px 18px">
         <div class="tag" style="margin-top:0">Kontrol</div>
         <label>Utilisasi &rho; — <b id="v-rho">0,15</b></label>
-        <input type="range" id="rho" min="10" max="97" value="15" step="1">
+        <input type="range" id="rho" min="100" max="970" value="150" step="1">
         <label>Bandwidth (Mbps) — <b id="v-bw">100</b></label>
         <input type="range" id="bw" min="10" max="300" value="100" step="10">
         <label>Ukuran paket (byte) — <b id="v-pkt">1500</b></label>
         <input type="range" id="pkt" min="576" max="1500" value="1500" step="12">
         <label>Jumlah hop — <b id="v-hops">8</b></label>
         <input type="range" id="hops" min="1" max="12" value="8" step="1">
-        <label>Laju animasi — <b id="v-speed">1×</b></label>
+        <label>Laju animasi — <b id="v-speed">3×</b></label>
         <input type="range" id="speed" min="1" max="10" value="3" step="1">
 
         <div class="btnrow">
@@ -135,9 +135,9 @@
           <button id="btn-reset">Reset</button>
         </div>
         <div class="btnrow">
-          <button data-rho="15" class="preset">ρ = 0,15</button>
-          <button data-rho="80" class="preset">ρ = 0,80</button>
-          <button data-rho="96" class="preset">ρ = 0,963</button>
+          <button data-rho="150" class="preset">ρ = 0,15</button>
+          <button data-rho="800" class="preset">ρ = 0,80</button>
+          <button data-rho="963" class="preset">ρ = 0,963</button>
         </div>
 
         <table class="kpis">
@@ -185,46 +185,39 @@
   function expRand(rate){ return -Math.log(1-rnd())/rate; }
 
   // ---------- simulation state ----------
-  // Waktu simulasi diukur dalam "tick"; 1 tick = 1/μ detik (waktu layanan rata-rata satu paket).
-  // μ paket/detik -> tick/detik = μ. Karena itu 1 tick = 1000/μ ms.
+  // 1 tick = 1/μ detik (waktu layanan rata-rata satu paket). 1 tick = 1000/μ ms.
   var hops = [], arrivals = 0, nextArrival = 0, clock = 0;
   var done = 0, sumSojourn = 0, lastSojourn = null;
-  var spawnAcc = 0;
 
-  function newHop(){ return { queue:[], busy:null, remaining:0, served:0 }; }
+  function newHop(){ return { queue:[], busy:null, remaining:0, served:0, carry:0 }; }
 
   function reset(){
     hops = [];
     for (var i=0;i<S.hops;i++) hops.push(newHop());
-    arrivals = 0; nextArrival = 0; clock = 0; done = 0; sumSojourn = 0;
+    arrivals = 0; clock = 0; done = 0; sumSojourn = 0;
     lastSojourn = null; rnd = mulberry(20270101);
     nextArrival = expRand(S.rho>0 ? S.rho : 0.01);
+    packets = []; flights = [];
   }
 
-  var packets = [];   // packet objects
-  var flights = [];   // cosmetic dots travelling between hops (no effect on queue)
+  var packets = [];   // paket aktif (untuk gambar)
+  var flights = [];   // titik kosmetik antar hop (tidak memengaruhi antrean)
   var PID = 0;
   function Packet(){
     this.id = PID++;
-    this.hop = 0;         // hop sedang dilayani/diantre (0..hops-1)
+    this.hop = 0;
     this.state = "queue"; // queue | serve | done
-    this.enterClock = clock; // waktu masuk sistem (untuk sojourn)
-    this.hopEnter = clock;   // waktu masuk hop sekarang
-    this.remaining = 0;      // sisa waktu layanan (tick)
-    this.anim = 0;           // 0..1 posisi di link menuju hop berikutnya
+    this.enterClock = clock;
+    this.hopEnter = clock;
+    this.remaining = 0;
+    this.queued = false;
     this.doneClock = null;
   }
 
-  function spawn(){
-    packets.push(new Packet());
-    arrivals++;
-  }
-
-  // Satu langkah waktu dt (tick): arrivals Poisson, lalu layanan tiap hop.
+  // Satu langkah waktu dt (tick): kedatangan Poisson, lalu layanan tiap hop.
   function step(dt){
-    // kedatangan: proses Poisson dengan laju rho paket per tick
     var guard = 0;
-    while (nextArrival <= clock+dt && guard++ < 40) {
+    while (nextArrival <= clock+dt && guard++ < 60) {
       var p = new Packet();
       p.hopEnter = nextArrival;
       p.enterClock = nextArrival;
@@ -234,48 +227,7 @@
     }
     clock += dt;
 
-    // tiap hop: server melayani satu paket; kalau selesai, paket pindah ke hop berikutnya
-    for (var i=0;i<hops.length;i++){
-      var h = hops[i];
-      if (h.busy === null) {
-        // cari paket pertama di antrean yang sudah tiba di hop ini
-        for (var k=0;k<h.queue.length;k++){
-          var q = h.queue[k];
-          if (q.hop === i && q.state === "queue" && q.hopEnter <= clock) {
-            h.queue.splice(k,1);
-            h.busy = q; q.state = "serve";
-            q.remaining = expRand(1);   // layanan eksponensial, rata-rata 1 tick
-            break;
-          }
-        }
-      }
-      if (h.busy !== null) {
-        h.busy.remaining -= dt;
-        if (h.busy.remaining <= 0) {
-          var doneP = h.busy; h.busy = null; h.served++;
-          if (doneP.hop >= hops.length - 1) {
-            doneP.state = "done";
-            doneP.doneClock = clock;
-            var soj = clock - doneP.enterClock;
-            done++; sumSojourn += soj; lastSojourn = soj;
-          } else {
-            // fisis: langsung tiba di hop berikutnya (tidak ada jeda travel)
-            doneP.hop = i+1;
-            doneP.hopEnter = clock;
-            doneP.state = "queue";
-            hops[doneP.hop].queue.push(doneP);
-            // kosmetik: titik yang tampak berjalan dari hop i ke i+1
-            flights.push({ from: i, to: i+1, left: 0.22, max: 0.22, colour: doneP.probe ? RUST : TEAL });
-          }
-        }
-      }
-      // kosmetik: gerakkan titik "flight" antar hop (tidak memengaruhi simulasi)
-    }
-    for (var t2=0;t2<flights.length;t2++){
-      flights[t2].left -= dt;
-    }
-    flights = flights.filter(function(fl){ return fl.left > 0; });
-    // masukkan paket baru (hop 0) ke antrean hop 0
+    // masukkan paket hop-0 yang sudah tiba ke antrean hop 0
     for (var j=0;j<packets.length;j++){
       var pk = packets[j];
       if (pk.hop === 0 && pk.state === "queue" && !pk.queued && pk.hopEnter <= clock) {
@@ -283,9 +235,58 @@
         hops[0].queue.push(pk);
       }
     }
-    // bersihkan yang selesai dari daftar gambar
-    if (packets.length > 3000) packets = packets.filter(function(p){return p.state!=="done";});
+
+    for (var i=0;i<hops.length;i++){
+      var h = hops[i];
+      // sisa waktu layanan sebelumnya ("carry") dikurangkan: tanpa ini dt=0,05 menambah bias
+      var guard2 = 0;
+      while (h.busy === null && h.queue.length && guard2++ < 60) {
+        var q = h.queue.shift();
+        if (q.hop !== i || q.state !== "queue") continue;
+        h.busy = q; q.state = "serve";
+        q.remaining = expRand(1) - h.carry;
+        h.carry = 0;
+        break;
+      }
+      if (h.busy !== null) {
+        h.busy.remaining -= dt;
+        if (h.busy.remaining <= 0) {
+          var doneP = h.busy; h.busy = null; h.served++;
+          h.carry = -doneP.remaining;              // overshoot dt dilimpahkan ke paket berikutnya
+          if (doneP.hop >= hops.length - 1) {
+            doneP.state = "done";
+            doneP.doneClock = clock;
+            var soj = clock - doneP.enterClock;
+            done++; sumSojourn += soj; lastSojourn = soj;
+          } else {
+            doneP.hop = i+1;
+            doneP.hopEnter = clock;
+            doneP.state = "queue";
+            hops[doneP.hop].queue.push(doneP);
+            flights.push({ from: i, to: i+1, left: 0.22, max: 0.22, colour: TEAL });
+          }
+        }
+      }
+    }
+    for (var t2=0;t2<flights.length;t2++) flights[t2].left -= dt;
+    if (flights.length > 400) flights = flights.filter(function(fl){ return fl.left > 0; });
+    if (packets.length > 4000) packets = packets.filter(function(p){ return p.state !== "done"; });
   }
+
+  // Pemanasan sampai kondisi tunak, lalu kumpulkan sampel supaya rata-rata berjalan tidak liar.
+  // ticks = waktu simulasi (tick); 1 step = 0,05 tick.
+  function warm(ticks){
+    var n = Math.round(ticks/0.05);
+    for (var i=0;i<n;i++) step(0.05);
+    done = 0; sumSojourn = 0; lastSojourn = null;
+    for (var i=0;i<hops.length;i++) hops[i].served = 0;
+    var want = S.rho > 0.9 ? 50000 : (S.rho > 0.7 ? 6000 : 800);
+    var guard = 0;
+    while (done < want && guard++ < 8000000) step(0.05);
+  }
+
+  // waktu relaksasi tandem ~ 8/(1-rho) tick
+  function burnTicks(rho){ return Math.round(Math.min(200000, 400 * S.hops / Math.max(0.02, 1-rho))); }
 
   // ---------- drawing ----------
   function draw(){
@@ -297,32 +298,25 @@
     var xs = [];
     for (var i=0;i<n;i++) xs.push(n===1 ? W/2 : padX + (W-2*padX)*i/(n-1));
 
-    // link lines
     ctx.strokeStyle = GRAY; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(40, cy); ctx.lineTo(W-40, cy); ctx.stroke();
 
-    // labels PC / server
     ctx.fillStyle = MUT; ctx.font = "13px Arial"; ctx.textAlign = "left";
     ctx.fillText("PC", 34, cy-26);
     ctx.textAlign = "right"; ctx.fillText("server", W-34, cy-26);
 
-    // hop boxes
     for (i=0;i<n;i++){
       var x = xs[i], q = hops[i].queue.length;
-      // antrean: baris titik di atas box, maks 14 slot
       for (var s=0;s<14;s++){
         var qx = x - 52 + (s%7)*17, qy = cy - boxH/2 - 16 - Math.floor(s/7)*17;
         ctx.beginPath(); ctx.arc(qx, qy, 6, 0, 6.2832);
         ctx.fillStyle = s < q ? SOFT_TEAL : TRACK; ctx.fill();
         if (s < q) { ctx.strokeStyle = TEAL; ctx.lineWidth = 1.2; ctx.stroke(); }
       }
-      // box
       ctx.fillStyle = "#F6F3EC"; ctx.strokeStyle = GRAY; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.rect(x-boxW/2, cy-boxH/2, boxW, boxH); ctx.fill(); ctx.stroke();
-      // server dot when busy
       ctx.fillStyle = hops[i].busy ? TEAL : TRACK;
       ctx.beginPath(); ctx.arc(x, cy, 15, 0, 6.2832); ctx.fill();
-      // labels
       ctx.fillStyle = INK; ctx.font = "bold 13px Georgia"; ctx.textAlign = "center";
       ctx.fillText("h"+(i+1), x, cy + boxH/2 + 22);
       ctx.fillStyle = MUT; ctx.font = "11px Arial";
@@ -331,16 +325,12 @@
       ctx.fillText(q + " antre", x, cy - boxH/2 - 54);
     }
 
-    // packets: in service inside a hop, or travelling the link to the next hop
     for (i=0;i<packets.length;i++){
       var p = packets[i];
-      if (p.state === "done") continue;
-      if (p.state === "serve"){
-        var hx = xs[p.hop] + 26;
-        ctx.beginPath(); ctx.arc(hx, cy, 6, 0, 6.2832); ctx.fillStyle = RUST; ctx.fill();
-      }
+      if (p.state !== "serve") continue;
+      ctx.beginPath(); ctx.arc(xs[p.hop] + 26, cy, 6, 0, 6.2832);
+      ctx.fillStyle = RUST; ctx.fill();
     }
-    // titik kosmetik yang sedang menyeberang link
     for (i=0;i<flights.length;i++){
       var fl = flights[i];
       var xa = xs[fl.from] + boxW/2, xb = xs[fl.to] - boxW/2;
@@ -348,7 +338,6 @@
       ctx.beginPath(); ctx.arc(px, cy - 2, 5, 0, 6.2832);
       ctx.fillStyle = fl.colour; ctx.fill();
     }
-    // indikator antrean lebih dari 14
     for (i=0;i<n;i++){
       if (hops[i].queue.length > 14){
         ctx.fillStyle = RUST; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
@@ -360,9 +349,10 @@
   // ---------- UI ----------
   function el(id){ return document.getElementById(id); }
   function fmt(v,d){ return v.toFixed(d).replace(".",","); }
+  function rhoStr(v){ return fmt(v,3).replace(/0+$/,"").replace(/,$/,""); }
 
   function sync(){
-    el("v-rho").textContent = fmt(S.rho,2);
+    el("v-rho").textContent = rhoStr(S.rho);
     el("v-bw").textContent = S.bw;
     el("v-pkt").textContent = S.pkt;
     el("v-hops").textContent = S.hops;
@@ -380,9 +370,7 @@
     if (!lastT) lastT = ts;
     var dtReal = Math.min(0.05, (ts-lastT)/1000); lastT = ts;
     if (S.running){
-      // laju waktu: 1 tick ≈ layanan satu paket. Animasi: ticks per detik = 6*speed
-      var ticks = dtReal * 6 * S.speed;
-      var left = ticks;
+      var left = dtReal * 6 * S.speed;
       while (left > 0){
         var d = Math.min(0.05, left);
         step(d); left -= d;
@@ -390,7 +378,6 @@
     }
     draw();
 
-    // KPI
     var msPerTick = 1000/mu();
     el("c-done").textContent = done;
     if (done > 0){
@@ -404,51 +391,61 @@
     requestAnimationFrame(frame);
   }
 
-  function bind(id, key, scale, after){
-    el(id).addEventListener("input", function(e){
-      S[key] = (+e.target.value)/scale;
-      if (after) after();
-      sync();
-    });
-  }
-  bind("rho","rho",100);
-  bind("bw","bw",1);
-  bind("pkt","pkt",1);
-  bind("speed","speed",1);
-  el("hops").addEventListener("input", function(e){ S.hops = +e.target.value; reset(); sync(); });
+  // slider yang butuh pemanasan ulang (rho, hop) ditangani terpisah
+  el("rho").addEventListener("input", function(e){
+    S.rho = (+e.target.value)/1000;
+    reset(); warm(burnTicks(S.rho)); sync();
+  });
+  el("hops").addEventListener("input", function(e){
+    S.hops = +e.target.value;
+    reset(); warm(burnTicks(S.rho)); sync();
+  });
+  el("bw").addEventListener("input", function(e){ S.bw = +e.target.value; reset(); warm(burnTicks(S.rho)); sync(); });
+  el("pkt").addEventListener("input", function(e){ S.pkt = +e.target.value; reset(); warm(burnTicks(S.rho)); sync(); });
+  el("speed").addEventListener("input", function(e){ S.speed = +e.target.value; sync(); });
 
   el("btn-run").addEventListener("click", function(){ S.running = true; el("rate").textContent="berjalan…"; });
-  el("btn-reset").addEventListener("click", function(){ reset(); sync(); });
+  el("btn-reset").addEventListener("click", function(){
+    S.running = false;
+    reset();
+    el("c-done").textContent = "0";
+    el("c-run").textContent = "\u2014";
+    el("c-last").textContent = "\u2014";
+    el("k-q").textContent = "0";
+    el("rate").textContent = "tekan Jalankan";
+    sync();
+  });
   Array.prototype.forEach.call(document.querySelectorAll(".preset"), function(b){
     b.addEventListener("click", function(){
-      var v = +b.dataset.rho;
-      S.rho = v/100; el("rho").value = v; sync();
+      var v = +b.dataset.rho;      // per-mil: 963 = 0,963
+      S.rho = v/1000; el("rho").value = v;
+      reset(); warm(burnTicks(S.rho)); sync();
     });
   });
 
-  // ?rho=0.8 preset untuk demo langsung; ?auto=1 langsung jalan
-  if (location.search.indexOf("rho=") >= 0) {
-    var rv = parseFloat(location.search.split("rho=")[1].split("&")[0].replace(",", "."));
-    if (isFinite(rv)) { S.rho = Math.min(0.97, Math.max(0.10, rv)); el("rho").value = Math.round(S.rho*100); }
+  // parameter URL: ?rho=0.8, ?auto=1, ?probe=0.963&n=60000, ?debug=1
+  var qs = location.search;
+  if (qs.indexOf("rho=") >= 0) {
+    var rv = parseFloat(qs.split("rho=")[1].split("&")[0].replace(",", "."));
+    if (isFinite(rv)) { S.rho = Math.min(0.97, Math.max(0.10, rv)); el("rho").value = Math.round(S.rho*1000); }
   }
-  reset(); sync();
-  if (location.search.indexOf("auto=1") >= 0) { S.running = true; el("rate").textContent = "berjalan…"; }
-  // ?pre=<detik> menjalankan simulasi dulu sebelum gambar pertama (untuk screenshot/demo)
-  if (location.search.indexOf("pre=") >= 0) {
-    var preS = parseFloat(location.search.split("pre=")[1].split("&")[0]);
-    var target = preS * 6 * S.speed, acc = 0;
-    while (acc < target) { step(0.05); acc += 0.05; }
-  }
-  // ?probe=<rho> menjalankan simulasi cepat lalu melaporkan rata-rata sojourn (untuk uji)
-  if (location.search.indexOf("probe=") >= 0) {
-    var rq = parseFloat(location.search.split("probe=")[1].split("&")[0]);
+  if (qs.indexOf("probe=") >= 0) {
+    var rq = parseFloat(qs.split("probe=")[1].split("&")[0]);
     S.rho = rq; reset();
-    var t0 = 0;
-    while (done < 6000 && t0 < 4000000) { step(0.02); t0 += 0.02; }
+    for (var w=0;w<400000;w++) step(0.05);          // buang transient
+    done = 0; sumSojourn = 0;
+    var nwant = qs.indexOf("n=") >= 0 ? parseFloat(qs.split("n=")[1].split("&")[0]) : 20000;
+    var guard3 = 0;
+    while (done < nwant && guard3++ < 60000000) step(0.02);
     var meanMs = (sumSojourn/Math.max(1,done)) * (1000/mu());
     document.title = "PROBE rho=" + rq + " done=" + done + " mean_ms=" + meanMs.toFixed(3)
       + " theory_ms=" + totalMs(rq).toFixed(3);
+    return true;
   }
+  reset();
+  if (qs.indexOf("rho=") >= 0) warm(burnTicks(S.rho));
+  sync();
+  if (qs.indexOf("auto=1") >= 0) { S.running = true; el("rate").textContent = "berjalan…"; }
   requestAnimationFrame(frame);
 })();
 </script>
