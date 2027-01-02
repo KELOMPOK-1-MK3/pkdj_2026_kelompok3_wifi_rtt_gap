@@ -1,6 +1,6 @@
 # Presenter Script — PKDJ Final Project, Kelompok 3 (English)
 
-Short sentences. Speak slowly; pause at each period. About 7 minutes for 10 slides.
+Short sentences. Speak slowly; pause at each period. About 7 minutes for 11 slides.
 Numbers are the 1 January 2027 measurement set — do not read the old 69/80/110 values.
 
 ---
@@ -18,7 +18,17 @@ and where the other ninety-six percent of the time actually goes.
 
 ---
 
-## Slide 2 — What we had to do
+## Slide 2 — The team
+
+Four members, roles as the lecturer's slide describes.
+Abdi coordinates, and also takes the analyst and writer role: twenty-five percent.
+Rahmad is the modeler: twenty percent.
+Zain is the programmer: twenty-five percent.
+I am Yogi, network and measurement: thirty percent.
+Every member understands the whole project, because questions can go to anyone.
+
+---
+## Slide 3 — What we had to do
 **Say:**
 The lecturer gave us four steps.
 First, model: use a formula to predict delay.
@@ -32,7 +42,7 @@ a mismatch is not a failure. We are graded on how well we explain why the number
 
 ---
 
-## Slide 3 — The model
+## Slide 4 — The model
 **Say:**
 This is the model. One queue per hop, M/M/1.
 Delay per hop equals one over mu minus lambda.
@@ -49,7 +59,7 @@ the model has no distance term, and no Wi-Fi term.
 
 ---
 
-## Slide 4 — How we measured
+## Slide 5 — How we measured
 **Say:**
 We measured on one laptop, in one sitting, on a 5 gigahertz Wi-Fi link.
 Seventy-nine probes in three load states.
@@ -64,7 +74,7 @@ because a gateway one hop away shows what our local queue is doing.
 
 ---
 
-## Slide 5 — Results
+## Slide 6 — Results
 **Say:**
 Here is the result. The blue bar is the model, one point one three milliseconds.
 The green bar is our own simulation, the same value.
@@ -79,7 +89,7 @@ Its average barely moves, but its maximum rises from four point two to eleven po
 
 ---
 
-## Slide 6 — Where the gap comes from
+## Slide 7 — Where the gap comes from
 **Say:**
 Where does the gap come from? Three numbers.
 The model explains four point four percent of the measured RTT.
@@ -93,7 +103,7 @@ Queueing is real here, but it is real only on our own segment, and it is far too
 
 ---
 
-## Slide 7 — Where the delay actually sits
+## Slide 8 — Where the delay actually sits
 **Say:**
 This is the decomposition, hop by hop.
 Hop one, our Wi-Fi gateway: two point four milliseconds.
@@ -109,7 +119,7 @@ It is a method limit, and we state it in the report.
 
 ---
 
-## Slide 8 — Simulation
+## Slide 9 — Simulation
 **Say:**
 We simulated the same eight queues as a discrete event model:
 two hundred thousand packets, plain Python, fixed seed.
@@ -125,7 +135,7 @@ Packet Tracer models queueing and serialisation, not propagation, so it is a dem
 
 ---
 
-## Slide 9 — Limitations
+## Slide 10 — Limitations
 **Say:**
 We want to be honest about the limits.
 The data is from a private Wi-Fi network at four in the morning, not the campus network —
@@ -139,7 +149,7 @@ And we have no packet capture: tshark is not installed, so we report the spread 
 
 ---
 
-## Slide 10 — Conclusion
+## Slide 11 — Conclusion
 **Say:**
 To close. The model is not wrong. It is incomplete: it only counts queueing.
 It explains four point four percent of the measured RTT.
