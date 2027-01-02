@@ -189,7 +189,7 @@
   var hops = [], arrivals = 0, nextArrival = 0, clock = 0;
   var done = 0, sumSojourn = 0, lastSojourn = null;
 
-  function newHop(){ return { queue:[], busy:null, remaining:0, served:0, carry:0 }; }
+  function newHop(){ return { queue:[], head:0, busy:null, remaining:0, served:0, carry:0 }; }
 
   function reset(){
     hops = [];
@@ -239,14 +239,12 @@
     for (var i=0;i<hops.length;i++){
       var h = hops[i];
       // sisa waktu layanan sebelumnya ("carry") dikurangkan: tanpa ini dt=0,05 menambah bias
-      var guard2 = 0;
-      while (h.busy === null && h.queue.length && guard2++ < 60) {
-        var q = h.queue.shift();
-        if (q.hop !== i || q.state !== "queue") continue;
+      if (h.busy === null && h.head < h.queue.length) {
+        var q = h.queue[h.head++];
         h.busy = q; q.state = "serve";
         q.remaining = expRand(1) - h.carry;
         h.carry = 0;
-        break;
+        if (h.head > 512 && h.head * 2 > h.queue.length) { h.queue = h.queue.slice(h.head); h.head = 0; }
       }
       if (h.busy !== null) {
         h.busy.remaining -= dt;
@@ -274,15 +272,29 @@
   }
 
   // Pemanasan sampai kondisi tunak, lalu kumpulkan sampel supaya rata-rata berjalan tidak liar.
-  // ticks = waktu simulasi (tick); 1 step = 0,05 tick.
-  function warm(ticks){
-    var n = Math.round(ticks/0.05);
-    for (var i=0;i<n;i++) step(0.05);
-    done = 0; sumSojourn = 0; lastSojourn = null;
-    for (var i=0;i<hops.length;i++) hops[i].served = 0;
-    var want = S.rho > 0.9 ? 50000 : (S.rho > 0.7 ? 6000 : 800);
-    var guard = 0;
-    while (done < want && guard++ < 8000000) step(0.05);
+  // Dikerjakan BERTAHAP dari frame() (anggaran ~12 ms/frame) supaya UI tidak beku saat slider digeser.
+  var warmJob = null;
+  function wantSamples(){ return S.rho > 0.9 ? 50000 : (S.rho > 0.7 ? 6000 : 800); }
+  function startWarm(){
+    reset();
+    warmJob = { i: Math.round(burnTicks(S.rho)/0.05), want: wantSamples(), guard: 0 };
+    sync();
+  }
+  function warmStep(budgetMs){
+    var t0 = performance.now();
+    while (warmJob && performance.now() - t0 < budgetMs) {
+      if (warmJob.i > 0) {
+        step(0.05); warmJob.i--;
+        if (warmJob.i === 0) {
+          done = 0; sumSojourn = 0; lastSojourn = null;
+          for (var i=0;i<hops.length;i++) hops[i].served = 0;
+        }
+      } else if (done < warmJob.want && warmJob.guard++ < 8000000) {
+        step(0.05);
+      } else {
+        warmJob = null;
+      }
+    }
   }
 
   // waktu relaksasi tandem ~ 8/(1-rho) tick
@@ -308,7 +320,7 @@
     ctx.textAlign = "right"; ctx.fillText("server", W-28, cy-46);
 
     for (i=0;i<n;i++){
-      var x = xs[i], q = hops[i].queue.length;
+      var x = xs[i], q = hops[i].queue.length - hops[i].head;
 
       // antrean: 2 baris x 7 slot di atas kotak
       for (var s=0;s<14;s++){
@@ -380,6 +392,7 @@
         step(d); left -= d;
       }
     }
+    if (warmJob) warmStep(12);
     draw();
 
     var msPerTick = 1000/mu();
@@ -389,23 +402,29 @@
       el("c-last").textContent = fmt(lastSojourn*msPerTick, 2)+" ms";
     }
     var inSys = 0;
-    for (var i=0;i<hops.length;i++) inSys += hops[i].queue.length + (hops[i].busy?1:0);
+    for (var i=0;i<hops.length;i++) inSys += (hops[i].queue.length - hops[i].head) + (hops[i].busy?1:0);
     el("k-q").textContent = inSys;
     if (location.search.indexOf("debug=1") >= 0) document.title = "t="+clock.toFixed(1)+" done="+done+" inSys="+inSys;
     requestAnimationFrame(frame);
   }
 
-  // slider yang butuh pemanasan ulang (rho, hop) ditangani terpisah
+  // Slider: saat digeser, jangan blokir UI dengan pemanasan simulasi (itu bikin patah-patah).
+  // Angka model langsung ikut; simulasi + pemanasan dijalankan sekali setelah geseran berhenti.
+  var deferTimer = null;
+  function resim(){ startWarm(); }
+  function deferResim(){
+    if (deferTimer) clearTimeout(deferTimer);
+    deferTimer = setTimeout(function(){ deferTimer = null; resim(); }, 120);
+  }
+
   el("rho").addEventListener("input", function(e){
-    S.rho = (+e.target.value)/1000;
-    reset(); warm(burnTicks(S.rho)); sync();
+    S.rho = (+e.target.value)/1000; sync(); deferResim();
   });
   el("hops").addEventListener("input", function(e){
-    S.hops = +e.target.value;
-    reset(); warm(burnTicks(S.rho)); sync();
+    S.hops = +e.target.value; sync(); deferResim();
   });
-  el("bw").addEventListener("input", function(e){ S.bw = +e.target.value; reset(); warm(burnTicks(S.rho)); sync(); });
-  el("pkt").addEventListener("input", function(e){ S.pkt = +e.target.value; reset(); warm(burnTicks(S.rho)); sync(); });
+  el("bw").addEventListener("input", function(e){ S.bw = +e.target.value; sync(); deferResim(); });
+  el("pkt").addEventListener("input", function(e){ S.pkt = +e.target.value; sync(); deferResim(); });
   el("speed").addEventListener("input", function(e){ S.speed = +e.target.value; sync(); });
 
   el("btn-run").addEventListener("click", function(){ S.running = true; el("rate").textContent="berjalan…"; });
@@ -423,7 +442,7 @@
     b.addEventListener("click", function(){
       var v = +b.dataset.rho;      // per-mil: 963 = 0,963
       S.rho = v/1000; el("rho").value = v;
-      reset(); warm(burnTicks(S.rho)); sync();
+      startWarm();
     });
   });
 
@@ -447,8 +466,8 @@
     return true;
   }
   reset();
-  if (qs.indexOf("rho=") >= 0) warm(burnTicks(S.rho));
   sync();
+  if (qs.indexOf("rho=") >= 0) startWarm();
   if (qs.indexOf("auto=1") >= 0) { S.running = true; el("rate").textContent = "berjalan…"; }
   requestAnimationFrame(frame);
 })();
