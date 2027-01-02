@@ -20,35 +20,35 @@
     font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:.16em;
     text-transform:uppercase;color:var(--mut)}
   h1{font-size:34px;line-height:1.1;font-weight:normal;margin:26px 0 6px}
-  .sub{font-family:Arial,Helvetica,sans-serif;font-size:13.5px;color:var(--mut);
+  .sub{font-family:Arial,Helvetica,sans-serif;font-size:14.5px;color:var(--mut);
     line-height:1.55;max-width:780px;margin:0 0 22px}
   .grid{display:grid;grid-template-columns:1fr 330px;gap:26px;align-items:start}
   .panel{background:#fff;border:1px solid var(--rule)}
-  canvas{display:block;width:100%;height:290px}
-  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--rule);
-    font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut)}
+  canvas{display:block;width:100%;height:325px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:11px 14px;border-top:1px solid var(--rule);
+    font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--mut)}
   .legend i{display:inline-block;width:18px;height:9px;margin-right:6px;vertical-align:-1px}
   .legend span{display:inline-flex;align-items:center}
-  label{display:block;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:var(--mut);
+  label{display:block;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--mut);
     margin:13px 0 3px}
   label b{color:var(--ink)}
   input[type=range]{width:100%;accent-color:var(--rust);height:20px}
   .btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-  button{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;padding:8px 13px;
+  button{font-family:Arial,Helvetica,sans-serif;font-size:13.5px;padding:9px 14px;
     border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
   button.primary{background:var(--ink);color:#fff}
   button:hover{background:var(--soft-och)}
   button.primary:hover{background:#23324a}
   table.kpis{width:100%;border-collapse:collapse;margin-top:14px;
-    font-family:Arial,Helvetica,sans-serif;font-size:12.5px}
+    font-family:Arial,Helvetica,sans-serif;font-size:13.5px}
   table.kpis td{padding:7px 2px;border-bottom:1px solid var(--rule)}
-  table.kpis td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:bold;font-size:14px}
+  table.kpis td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:bold;font-size:15px}
   .tag{display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:10px;
     letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:22px 0 8px}
   .bar{height:9px;background:var(--soft-teal);position:relative;margin-top:10px}
   .bar>div{height:100%;background:var(--teal);width:0%;transition:width .18s linear}
-  .rate{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:var(--mut);margin-top:8px}
-  .note{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut);
+  .rate{font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--mut);margin-top:8px}
+  .note{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:var(--mut);
     line-height:1.55;margin-top:12px}
   .note strong{color:var(--ink)}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
@@ -57,10 +57,10 @@
   .card.teal{border-top-color:var(--teal)}
   .card.plum{border-top-color:var(--plum)}
   .card .big{font-size:28px;line-height:1.1;margin:4px 0 6px;font-variant-numeric:tabular-nums}
-  .card .lbl{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:var(--mut)}
+  .card .lbl{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;line-height:1.45;color:var(--mut)}
   .card .lbl b{color:var(--ink)}
   footer{margin-top:28px;border-top:1px solid var(--rule);padding-top:10px;
-    font-family:Arial,Helvetica,sans-serif;font-size:11px;color:var(--mut);
+    font-family:Arial,Helvetica,sans-serif;font-size:12.5px;color:var(--mut);
     display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   @media(max-width:980px){.grid{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
 </style>
@@ -289,60 +289,64 @@
   function burnTicks(rho){ return Math.round(Math.min(200000, 400 * S.hops / Math.max(0.02, 1-rho))); }
 
   // ---------- drawing ----------
+  // Kanvas 1600x680 ditampilkan ~764 px => 1 px kanvas = 0,48 px CSS.
+  // Karena itu semua font kanvas harus ~2x ukuran CSS yang diinginkan.
   function draw(){
     var W = cv.width, H = cv.height;
     ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle = PAPER; ctx.fillRect(0,0,W,H);
-    var padX = 130, cy = H*0.62, boxW = 78, boxH = 62;
+    var padX = 150, cy = H*0.64, boxW = 110, boxH = 104;
     var n = hops.length;
     var xs = [];
     for (var i=0;i<n;i++) xs.push(n===1 ? W/2 : padX + (W-2*padX)*i/(n-1));
 
-    ctx.strokeStyle = GRAY; ctx.lineWidth = 2;
+    ctx.strokeStyle = GRAY; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, cy); ctx.lineTo(W-40, cy); ctx.stroke();
 
-    ctx.fillStyle = MUT; ctx.font = "13px Arial"; ctx.textAlign = "left";
-    ctx.fillText("PC", 34, cy-26);
-    ctx.textAlign = "right"; ctx.fillText("server", W-34, cy-26);
+    ctx.fillStyle = MUT; ctx.font = "32px Arial"; ctx.textAlign = "left";
+    ctx.fillText("PC", 28, cy-46);
+    ctx.textAlign = "right"; ctx.fillText("server", W-28, cy-46);
 
     for (i=0;i<n;i++){
       var x = xs[i], q = hops[i].queue.length;
+
+      // antrean: 2 baris x 7 slot di atas kotak
       for (var s=0;s<14;s++){
-        var qx = x - 52 + (s%7)*17, qy = cy - boxH/2 - 16 - Math.floor(s/7)*17;
-        ctx.beginPath(); ctx.arc(qx, qy, 6, 0, 6.2832);
+        var qx = x - 60 + (s%7)*20, qy = cy - boxH/2 - 42 - Math.floor(s/7)*36;
+        ctx.beginPath(); ctx.arc(qx, qy, 8, 0, 6.2832);
         ctx.fillStyle = s < q ? SOFT_TEAL : TRACK; ctx.fill();
-        if (s < q) { ctx.strokeStyle = TEAL; ctx.lineWidth = 1.2; ctx.stroke(); }
+        if (s < q) { ctx.strokeStyle = TEAL; ctx.lineWidth = 1.6; ctx.stroke(); }
       }
-      ctx.fillStyle = "#F6F3EC"; ctx.strokeStyle = GRAY; ctx.lineWidth = 1.5;
+
+      // kotak hop
+      ctx.fillStyle = "#F6F3EC"; ctx.strokeStyle = GRAY; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.rect(x-boxW/2, cy-boxH/2, boxW, boxH); ctx.fill(); ctx.stroke();
+
+      // server: menyala kalau sibuk
       ctx.fillStyle = hops[i].busy ? TEAL : TRACK;
-      ctx.beginPath(); ctx.arc(x, cy, 15, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = INK; ctx.font = "bold 13px Georgia"; ctx.textAlign = "center";
-      ctx.fillText("h"+(i+1), x, cy + boxH/2 + 22);
-      ctx.fillStyle = MUT; ctx.font = "11px Arial";
-      ctx.fillText("+" + hops[i].served, x, cy + boxH/2 + 40);
-      ctx.fillStyle = q > 13 ? RUST : MUT;
-      ctx.fillText(q + " antre", x, cy - boxH/2 - 54);
+      ctx.beginPath(); ctx.arc(x, cy, 22, 0, 6.2832); ctx.fill();
+
+      // label
+      ctx.fillStyle = INK; ctx.font = "bold 40px Georgia"; ctx.textAlign = "center";
+      ctx.fillText("h"+(i+1), x, cy + boxH/2 + 44);
+      ctx.fillStyle = MUT; ctx.font = "28px Arial";
+      ctx.fillText("+" + hops[i].served, x, cy + boxH/2 + 80);
+      ctx.fillStyle = q > 13 ? RUST : MUT; ctx.font = "bold 32px Arial";
+      ctx.fillText(q + " antre", x, cy - boxH/2 - 104);
     }
 
     for (i=0;i<packets.length;i++){
       var p = packets[i];
       if (p.state !== "serve") continue;
-      ctx.beginPath(); ctx.arc(xs[p.hop] + 26, cy, 6, 0, 6.2832);
+      ctx.beginPath(); ctx.arc(xs[p.hop] + 38, cy, 9, 0, 6.2832);
       ctx.fillStyle = RUST; ctx.fill();
     }
     for (i=0;i<flights.length;i++){
       var fl = flights[i];
       var xa = xs[fl.from] + boxW/2, xb = xs[fl.to] - boxW/2;
       var px = xa + (xb-xa) * (1 - fl.left/fl.max);
-      ctx.beginPath(); ctx.arc(px, cy - 2, 5, 0, 6.2832);
+      ctx.beginPath(); ctx.arc(px, cy - 3, 8, 0, 6.2832);
       ctx.fillStyle = fl.colour; ctx.fill();
-    }
-    for (i=0;i<n;i++){
-      if (hops[i].queue.length > 14){
-        ctx.fillStyle = RUST; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
-        ctx.fillText("+" + (hops[i].queue.length-14), xs[i] + 60, cy - boxH/2 - 44);
-      }
     }
   }
 
